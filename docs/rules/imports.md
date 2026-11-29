@@ -28,8 +28,8 @@
 {
   use: 'imports',
   options: {
-    packageRoots: ['packages/core', 'packages/kit'],
-    packages: ['@ultime/'],
+    packageRoots: ['packages/ui', 'packages/utils'],
+    packages: ['@acme/'],
     forbid: [{ pattern: '(^|/)packages/', scope: ['apps/**'], message: '应用里改用包名入口' }],
   },
 }

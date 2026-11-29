@@ -12,7 +12,7 @@
 | `roots` | `['docs']` | 文档根目录（相对 workspaceRoot） |
 | `extraFiles` | `['README.md', 'AGENTS.md']` | 额外参与链接检查与孤立判定的文件 |
 | `head` | `{ window: 12, marker: '定位' }` | 前 N 行必须出现的标记 |
-| `status` | `{ scope: ['docs/roadmap/**'], marker: '状态' }` | 计划类文档必须出现的状态标记；README 豁免 |
+| `status` | `{ scope: ['docs/plan/**'], marker: '状态' }` | 计划类文档必须出现的状态标记；README 豁免 |
 | `anchors` | `'warn'` | `off` / `warn` / `error`；非 ASCII 标题只到 `warn` |
 | `generated` | `[]` | 生成物 glob，豁免头部与状态检查 |
 | `orphanAllow` | `[]` | 允许不被 README 链接的文档 |

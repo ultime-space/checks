@@ -9,7 +9,8 @@
 2. [`USAGE.md`](./USAGE.md) — 配置、CLI、输出、基线、Node API 与 CI 的完整说明。
 3. [`rules/README.md`](./rules/README.md) — 本包开发规范。
 4. [`docs/rules/`](./docs/rules) — 每条规则的判据与示例。
-5. 元仓的 roadmap 维护迁移计划与启用集；本仓只保留规则与实现。
+5. [`rules/release.md`](./rules/release.md) — 发布前内容边界、版本、产物与检查清单。
+6. 元仓的 roadmap 维护迁移计划与启用集；本仓只保留规则与实现。
 
 ## 可写 / 只读
 
@@ -30,6 +31,9 @@
 - **规则 ID 稳定**：内置 `checks/<rule>`；外部规则 `<owner>/<name>`；Finding 的 `file` 用 posix 相对路径。
 - **不发布构建工具插件**：Vite / Rollup / Rspack / Webpack 插件由使用者自己写。
 - **不静默跳过**：无法解析、规则崩溃、超时都要可见。
+- **内容边界**：先按本包定位与受众审内容；发布物不含内部路径 / 内部包名 / 路线图 / 未发布内容 / 其它产品名。
+- **只写做什么**：README / DESIGN / features / usage 只写负责范围与归属，不写「不做」清单；没写即不做。
+- **代码优先自描述**：注释只补充非显然原因、约束与平台差异，不写流程、日期、内部路径或变更日志。
 
 ## 验证
 
