@@ -274,7 +274,7 @@ export default function format(results, meta) {
 | `roots` | `['docs']` | 文档根目录 |
 | `extraFiles` | `['README.md', 'AGENTS.md']` | 额外参与链接与孤儿判定的文件 |
 | `head` | `{ window: 12, marker: '定位' }` | 前 N 行必须出现的标记 |
-| `status` | `{ scope: ['docs/roadmap/**'], marker: '状态' }` | 计划类文档的状态标记 |
+| `status` | `{ scope: ['docs/plan/**'], marker: '状态' }` | 计划类文档的状态标记 |
 | `anchors` | `'warn'` | `off` / `warn` / `error`；标题含非 ASCII 时最高 `warn` |
 | `generated` | `[]` | 生成物 glob，豁免头部与状态检查 |
 | `orphanAllow` | `[]` | 允许不被 README 链接的文档 |
@@ -301,11 +301,11 @@ export default function format(results, meta) {
 内置规则只覆盖通用仓库约束；依赖产品 schema 的规则由产品导出 `Rule` 对象，配置里 import 后直接放到 `use`（0.5.0+）。
 
 ```js
-import { tokensRule } from '@ultime/core/checks'
+import { tokensRule } from '@acme/rules'
 
 export default {
   rules: [
-    { use: tokensRule, severity: 'error', options: { manifest: 'packages/core/kernel.json' } },
+    { use: tokensRule, severity: 'error', options: { manifest: 'packages/<pkg>/kernel.json' } },
   ],
 }
 ```
@@ -514,7 +514,7 @@ steps:
 
 ## 十二、局限
 
-- 静态检查：不做类型检查、运行时验证与自动修复。
+- 静态检查只做规则扫描；类型检查、运行时验证与自动修复由其它工具负责。
 - 只解析相对引用；`tsconfig` paths、打包器别名需要宿主注入 `resolver` 或改用 `forbid`。
 - 外链不探测；SARIF / `github` 格式只含本地结果。
 - 文本规则读取 scope 内所有文件；二进制资源请放进 `ignore`。
