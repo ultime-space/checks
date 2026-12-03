@@ -1,7 +1,7 @@
 # 发布前检查
 
 > 定位：checks 对外发布前的唯一检查清单；先读本包 README / AGENTS 与包定位。
-> 状态：现行（2026-11-30）。
+> 状态：现行。
 > 关系：开发与测试见 [development](./development.md)；规则约定见 [rules](./rules.md)。
 
 ## 一、先定位

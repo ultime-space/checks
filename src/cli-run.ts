@@ -4,9 +4,11 @@ import {
   CliError,
   flagBool,
   flagValue,
+  formatHelp,
   runCli as baseRunCli,
   supportsColor,
   type CliContext,
+  type CliFlagHelp,
   type CliSpec,
   type FlagSpec,
   type ParsedArgs,
@@ -21,32 +23,33 @@ import { normalizeRuleId } from './rule-id'
 import type { CheckReport } from './types'
 import { packageVersion } from './version'
 
-const HELP = `ultime-checks —— 仓库约束检测
+const USAGE = 'ultime-checks [command] [files...] [options]'
 
-用法：
-  ultime-checks [run] [files...] [options]    运行检查（默认命令）
-  ultime-checks rules [--json]                列出内置规则
-  ultime-checks explain <rule>                查看规则文档
-  ultime-checks --help | --version
-
-选项：
-  --config <path>            配置文件，默认 checks.config.mjs
-  --cwd <dir>                启动目录，默认当前目录；检测根由配置 workspace 决定
-  --format <text|json|sarif|github|模块>  输出格式，默认 text
-  --output-file <path>       把结果写入文件
-  --max-warnings <n>         warning 超过 n 时以 1 退出
-  --quiet                    只显示 error
-  --stdin                    从 stdin 读取内容，需配 --stdin-filename
-  --stdin-filename <path>    stdin 内容对应的文件路径
-  --rule <name>              只报告指定规则（仍执行全部规则）
-  --ignore-rule <name>       从报告中排除指定规则
-  --baseline <path>          基线文件，默认 .checks-baseline.json
-  --update-baseline          用当前结果重写基线（CI 不允许）
-  --prune-baseline           只收缩已有基线条目
-  --changed                  只检查工作区改动
-  --since <ref>              只检查 ref 之后的改动
-
+const DESCRIPTION = `仓库约束检测：用一次遍历在 CLI 与 CI 里报出违规。
 退出码：0 通过 / 1 有 error 或 warning 超预算 / 2 配置、用法或规则执行失败`
+
+const HELP_FLAGS: Record<string, CliFlagHelp> = {
+  config: { description: '配置文件', valueName: 'path', default: 'checks.config.mjs' },
+  cwd: { description: '启动目录；检测根由配置 workspace 决定', valueName: 'dir' },
+  format: {
+    description: '输出格式',
+    valueName: 'format',
+    default: 'text',
+    values: ['text', 'json', 'sarif', 'github'],
+  },
+  'output-file': { description: '把结果写入文件', valueName: 'path' },
+  'max-warnings': { description: 'warning 超过 n 时以 1 退出', valueName: 'n' },
+  quiet: { description: '只显示 error' },
+  stdin: { description: '从 stdin 读取内容，需配 --stdin-filename' },
+  'stdin-filename': { description: 'stdin 内容对应的文件路径', valueName: 'path' },
+  rule: { description: '只报告指定规则（仍执行全部规则）', valueName: 'name' },
+  'ignore-rule': { description: '从报告中排除指定规则', valueName: 'name' },
+  baseline: { description: '基线文件', valueName: 'path', default: '.checks-baseline.json' },
+  'update-baseline': { description: '用当前结果重写基线（CI 不允许）' },
+  'prune-baseline': { description: '只收缩已有基线条目' },
+  changed: { description: '只检查工作区改动' },
+  since: { description: '只检查 ref 之后的改动', valueName: 'ref' },
+}
 
 const RUN_FLAGS: FlagSpec = {
   config: 'string',
@@ -201,74 +204,91 @@ async function executeRun(args: ParsedArgs, ctx: CliContext, io: CliIo): Promise
 }
 
 function createSpec(io: CliIo): CliSpec {
-  return {
+  const spec: CliSpec = {
     name: 'ultime-checks',
     version: packageVersion(),
-    usage: HELP,
+    usage: USAGE,
+    description: DESCRIPTION,
+    flagHelp: HELP_FLAGS,
     defaultCommand: 'run',
-    commands: {
-      run: {
-        help: 'ultime-checks run [files...] [options]',
-        flags: RUN_FLAGS,
-        run: (args, ctx) => executeRun(args, ctx, io),
-      },
-      rules: {
-        help: 'ultime-checks rules [--json]',
-        flags: {},
-        run: (args, ctx) => {
-          if (flagBool(args, 'json')) {
-            ctx.out(
-              JSON.stringify(
-                ruleList().map((rule) => ({ id: `checks/${rule.name}`, description: rule.description })),
-                null,
-                2,
-              ),
-            )
-            return 0
-          }
-          for (const rule of ruleList()) ctx.out(`checks/${rule.name}  ${rule.description}`)
-          return 0
-        },
-      },
-      explain: {
-        help: 'ultime-checks explain <rule>',
-        flags: {},
-        run: (args, ctx) => {
-          const name = args.positional[0]
-          if (!name) throw new ChecksError('用法：ultime-checks explain <rule>', 'USAGE')
-          const id = normalizeRuleId(name)
-          const builtinName = id.startsWith('checks/') ? id.slice('checks/'.length) : undefined
-          const rule = builtinName ? builtinRules[builtinName] : undefined
-          if (!rule) throw new ChecksError(`未知规则：${name}（explain 只支持内置规则）`, 'USAGE')
-          const file = new URL(`../docs/rules/${rule.name}.md`, import.meta.url)
-          if (!fs.existsSync(file)) throw new ChecksError(`缺少规则文档：docs/rules/${rule.name}.md`, 'USAGE')
-          ctx.out(fs.readFileSync(file, 'utf8').trimEnd())
-          return 0
-        },
-      },
-      help: {
-        help: 'ultime-checks --help',
-        flags: {},
-        run: (_args, ctx) => {
-          ctx.out(HELP)
-          return 0
-        },
-      },
-      version: {
-        help: 'ultime-checks --version',
-        flags: {},
-        run: (_args, ctx) => {
-          ctx.out(packageVersion())
-          return 0
-        },
-      },
-    },
-    mapError: (error) => {
-      if (error instanceof CliError) return error
-      if (error instanceof ChecksError) return new CliError(error.message, { code: error.code, path: error.path })
-      return new CliError(error instanceof Error ? error.message : String(error), { code: 'CHECKS' })
+    commands: {},
+  }
+
+  spec.commands.run = {
+    help: 'ultime-checks run [files...] [options]',
+    summary: '运行检查（默认命令）',
+    examples: ['ultime-checks', 'ultime-checks src --format json', 'ultime-checks --changed'],
+    flags: RUN_FLAGS,
+    flagHelp: HELP_FLAGS,
+    run: (args, ctx) => executeRun(args, ctx, io),
+  }
+
+  spec.commands.rules = {
+    help: 'ultime-checks rules [--json]',
+    summary: '列出内置规则',
+    flags: {},
+    run: (args, ctx) => {
+      if (flagBool(args, 'json')) {
+        ctx.out(
+          JSON.stringify(
+            ruleList().map((rule) => ({ id: `checks/${rule.name}`, description: rule.description })),
+            null,
+            2,
+          ),
+        )
+        return 0
+      }
+      for (const rule of ruleList()) ctx.out(`checks/${rule.name}  ${rule.description}`)
+      return 0
     },
   }
+
+  spec.commands.explain = {
+    help: 'ultime-checks explain <rule>',
+    summary: '查看规则文档',
+    examples: ['ultime-checks explain imports'],
+    flags: {},
+    run: (args, ctx) => {
+      const name = args.positional[0]
+      if (!name) throw new ChecksError('用法：ultime-checks explain <rule>', 'USAGE')
+      const id = normalizeRuleId(name)
+      const builtinName = id.startsWith('checks/') ? id.slice('checks/'.length) : undefined
+      const rule = builtinName ? builtinRules[builtinName] : undefined
+      if (!rule) throw new ChecksError(`未知规则：${name}（explain 只支持内置规则）`, 'USAGE')
+      const file = new URL(`../docs/rules/${rule.name}.md`, import.meta.url)
+      if (!fs.existsSync(file)) throw new ChecksError(`缺少规则文档：docs/rules/${rule.name}.md`, 'USAGE')
+      ctx.out(fs.readFileSync(file, 'utf8').trimEnd())
+      return 0
+    },
+  }
+
+  spec.commands.help = {
+    help: 'ultime-checks --help',
+    summary: '显示帮助',
+    flags: {},
+    run: (_args, ctx) => {
+      ctx.out(formatHelp(spec))
+      return 0
+    },
+  }
+
+  spec.commands.version = {
+    help: 'ultime-checks --version',
+    summary: '显示版本',
+    flags: {},
+    run: (_args, ctx) => {
+      ctx.out(packageVersion())
+      return 0
+    },
+  }
+
+  spec.mapError = (error) => {
+    if (error instanceof CliError) return error
+    if (error instanceof ChecksError) return new CliError(error.message, { code: error.code, path: error.path })
+    return new CliError(error instanceof Error ? error.message : String(error), { code: 'CHECKS' })
+  }
+
+  return spec
 }
 
 export async function runCli(argv: string[], io: CliIo): Promise<number> {

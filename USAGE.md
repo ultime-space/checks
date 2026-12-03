@@ -1,6 +1,6 @@
 # 使用说明
 
-> 适用版本：0.6.x。
+> 适用版本：0.7.x。
 > 本文是 `@ultime/checks` 的完整使用手册：配置、CLI、输出、规则、基线、抑制、Node API 与 CI。
 > 安装与定位见 [README](./README.md)；规则判据见 [`docs/rules`](./docs/rules)。
 
@@ -15,7 +15,7 @@ npx ultime-checks run
 ```
 
 - 只提供 ESM；Node `>=22.18`。
-- 零第三方运行时依赖；CLI 解析 / 帮助 / 退出码来自内部 `@ultime/cli`；`vite-plus` 只用于本仓开发。
+- 零第三方运行时依赖；CLI 解析 / 帮助 / 退出码复用 `@ultime/cli`；`vite-plus` 只用于本仓开发。
 - 命令名 `ultime-checks`；也可在 `package.json` 的 `scripts` 里直接写 `ultime-checks run`。
 - 配置文件默认取当前目录的 `checks.config.mjs`；用 `--config <path>` 指定其它文件。
 
@@ -110,6 +110,10 @@ export default {
 | `ultime-checks rules [--json]` | 列出内置规则；`--json` 输出结构化列表 |
 | `ultime-checks explain <rule>` | 打印内置规则文档；`<rule>` 可写 `text` 或 `checks/text` |
 | `ultime-checks --version` / `--help` | 版本 / 帮助 |
+
+### 3.1.1 帮助
+
+`--help` 由 `@ultime/cli` 统一排版：全局输出命令摘要与通用选项，单命令输出用法、参数（含默认值与可选值）与示例。`ultime-checks help` 与 `--help` 输出一致。
 
 ### 3.2 选项
 
