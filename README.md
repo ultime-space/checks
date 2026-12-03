@@ -30,7 +30,7 @@ pnpm add -D @ultime/checks
 
 ## 快速开始
 
-在仓库根建 `checks.config.mjs`：
+在仓库根建 `checks.config.mjs`（内置规则也可以写成 `checks.config.json` / `.jsonc`）：
 
 ```js
 export default {

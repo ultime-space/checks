@@ -29,7 +29,7 @@ const DESCRIPTION = `仓库约束检测：用一次遍历在 CLI 与 CI 里报�
 退出码：0 通过 / 1 有 error 或 warning 超预算 / 2 配置、用法或规则执行失败`
 
 const HELP_FLAGS: Record<string, CliFlagHelp> = {
-  config: { description: '配置文件', valueName: 'path', default: 'checks.config.mjs' },
+  config: { description: '配置文件；省略时按 checks.config.jsonc → .json → .mjs 查找', valueName: 'path' },
   cwd: { description: '启动目录；检测根由配置 workspace 决定', valueName: 'dir' },
   format: {
     description: '输出格式',

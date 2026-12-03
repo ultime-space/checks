@@ -17,7 +17,7 @@ npx ultime-checks run
 - 只提供 ESM；Node `>=22.18`。
 - 零第三方运行时依赖；CLI 解析 / 帮助 / 退出码复用 `@ultime/cli`；`vite-plus` 只用于本仓开发。
 - 命令名 `ultime-checks`；也可在 `package.json` 的 `scripts` 里直接写 `ultime-checks run`。
-- 配置文件默认取当前目录的 `checks.config.mjs`；用 `--config <path>` 指定其它文件。
+- 配置文件默认按 `checks.config.jsonc` → `checks.config.json` → `checks.config.mjs` 查找；同一目录同时存在多个时报错。用 `--config <path>` 指定其它文件。
 
 ---
 
@@ -39,6 +39,22 @@ export default {
 
 规则**只运行配置里写出的实例**；不写任何 `rules` 时报告为空。
 
+配置可以是 `.mjs`、`.json` 或 `.jsonc`：
+
+```jsonc
+// checks.config.jsonc：支持 // 与 /* */ 注释，不支持尾逗号
+{
+  "roots": ["src"],
+  "rules": [
+    { "use": "unresolved", "severity": "warn", "options": { "scope": ["src/**"] } }
+  ]
+}
+```
+
+- 同一目录只保留一个配置文件；同时存在 `.jsonc` / `.json` / `.mjs` 时报错并列出文件名。
+- JSON / JSONC 的 `use` 只能是内置规则名；外部 `Rule` 对象只在 `.mjs` 里可用。
+- 三种格式走同一份字段校验，未知字段、类型错误与规则名错误都带字段路径。
+
 ### 2.2 字段
 
 | 字段 | 类型 | 默认 | 说明 |
@@ -54,7 +70,7 @@ export default {
 
 | 字段 | 说明 |
 |---|---|
-| `use` | 内置规则名，或外部 `Rule` 对象（`use: Rule`，0.5.0+） |
+| `use` | 内置规则名，或外部 `Rule` 对象（`use: Rule`，0.5.0+）；JSON / JSONC 里只能是内置规则名 |
 | `severity` | `error` / `warn`；覆盖规则产出的默认级别（`locked` 结果不受影响） |
 | `options` | 规则选项；各规则见 [§五「规则」](#五规则) |
 | `timeout` | 单规则超时毫秒数，默认 `120000` |
