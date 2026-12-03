@@ -34,5 +34,5 @@ jobs:
       - run: pnpm build
         if: matrix.node == 24
 
-      - run: npm pack --dry-run
+      - run: pnpm release:check
         if: matrix.node == 24
