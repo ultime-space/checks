@@ -48,11 +48,17 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # 走 npm CLI：Trusted Publishing（OIDC）以 npm 为官方路径。
-      # npm 同样会跑 prepublishOnly（check / test / build），产物不进 git 但进 tarball。
-      - name: Publish
+      - name: Check, test, build and scan
+        run: |
+          pnpm check
+          pnpm test
+          pnpm build
+          pnpm release:check
+
+      # 发布 release:check 扫描过的同一个 tarball；不再让 npm 重新打包。
+      - name: Publish scanned tarball
         if: steps.check.outputs.published != 'true'
-        run: npm publish --access public --provenance
+        run: npm publish "$(cat .release/tarball.txt)" --access public --provenance
 
       - name: Verify published
         run: |
@@ -68,3 +74,6 @@ jobs:
           done
           echo "::error::$name@$version 发布后 10 分钟仍查不到，检查 Publish 步骤日志"
           exit 1
+
+      - name: Verify registry tarball
+        run: pnpm release:verify

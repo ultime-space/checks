@@ -1,6 +1,6 @@
 # Contributing
 
-> 给贡献者与 AI 的最短协作规则。用法见 [README](./README.md)，开发约定见 [rules](./rules/README.md)。
+> 给贡献者与 AI 的最短协作规则。用法见 [README](./README.md)，开发约定见仓库内的 `rules/README.md`（不随包发布）。
 
 ## Git 流程
 

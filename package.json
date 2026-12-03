@@ -52,6 +52,9 @@
     "check": "vp check && vp run build && node bin/ultime-checks.js run",
     "test": "vp test",
     "fmt": "vp fmt",
+    "release:check": "node scripts/release-check.mjs",
+    "release:publish": "node scripts/release-check.mjs --publish",
+    "release:verify": "node scripts/release-check.mjs --verify",
     "prepublishOnly": "vp run check && vp run test",
     "prepare": "vp config --no-agent"
   },
