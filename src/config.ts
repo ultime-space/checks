@@ -175,12 +175,252 @@ export function resolveWorkspaceRoot(cwd: string, config: ChecksConfig): string 
   return root
 }
 
+/** 目录内自动发现顺序；同时存在多个时直接报错，不静默取舍。 */
+export const CONFIG_FILES = ['checks.config.jsonc', 'checks.config.json', 'checks.config.mjs'] as const
+
+export function findConfigFile(cwd: string): string {
+  const found = CONFIG_FILES.map((name) => path.join(cwd, name)).filter((file) => fs.existsSync(file))
+  if (found.length > 1) {
+    const names = found.map((file) => path.basename(file)).join(' / ')
+    throw new ChecksError(`同一目录存在多个配置文件：${names}；只保留一个，或用 --config 指定`, 'CONFIG')
+  }
+  if (found.length === 0) {
+    throw new ChecksError(`找不到配置文件：${CONFIG_FILES.join(' / ')}（在 ${cwd}）`, 'CONFIG')
+  }
+  return found[0]!
+}
+
+/** 去掉 JSONC 注释：字符串内的 `//` 与 `/*` 保持原样，位置用等长空白占位以便报行列。 */
+function stripJsonComments(text: string): string {
+  let out = ''
+  let index = 0
+  let inString = false
+  let escaped = false
+
+  while (index < text.length) {
+    const char = text[index]!
+    if (inString) {
+      out += char
+      if (escaped) escaped = false
+      else if (char === '\\') escaped = true
+      else if (char === '"') inString = false
+      index += 1
+      continue
+    }
+    if (char === '"') {
+      inString = true
+      out += char
+      index += 1
+      continue
+    }
+    if (char === '/' && text[index + 1] === '/') {
+      while (index < text.length && text[index] !== '\n') {
+        out += ' '
+        index += 1
+      }
+      continue
+    }
+    if (char === '/' && text[index + 1] === '*') {
+      out += '  '
+      index += 2
+      while (index < text.length && !(text[index] === '*' && text[index + 1] === '/')) {
+        out += text[index] === '\n' ? '\n' : ' '
+        index += 1
+      }
+      if (index < text.length) {
+        out += '  '
+        index += 2
+      }
+      continue
+    }
+    out += char
+    index += 1
+  }
+
+  return out
+}
+
+function locationOf(text: string, position: number): string {
+  const before = text.slice(0, position)
+  const line = before.split('\n').length
+  const column = position - before.lastIndexOf('\n')
+  return `第 ${line} 行第 ${column} 列`
+}
+
+/**
+ * JSON.parse 在部分 Node 版本不给位置；失败时再扫一遍定位出错下标。
+ * 只在报错路径运行，结果仅用于文案。
+ */
+function invalidJsonPosition(text: string): number | undefined {
+  let index = 0
+  const fail = (): never => {
+    throw index
+  }
+  const whitespace = (): void => {
+    while (index < text.length && ' \t\n\r'.includes(text[index]!)) index += 1
+  }
+  const literal = (word: string): void => {
+    if (text.startsWith(word, index)) index += word.length
+    else fail()
+  }
+  const string = (): void => {
+    index += 1
+    while (index < text.length) {
+      const char = text[index]!
+      if (char === '"') {
+        index += 1
+        return
+      }
+      if (char === '\\') {
+        index += 1
+        const escape = text[index]
+        if (escape === undefined) fail()
+        if ('"\\/bfnrt'.includes(escape)) {
+          index += 1
+          continue
+        }
+        if (escape === 'u') {
+          index += 1
+          for (let digit = 0; digit < 4; digit += 1) {
+            if (!/[0-9a-fA-F]/.test(text[index] ?? '')) fail()
+            index += 1
+          }
+          continue
+        }
+        fail()
+      }
+      if (char === '\n' || char === '\r') fail()
+      index += 1
+    }
+    fail()
+  }
+  const number = (): void => {
+    const match = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(text.slice(index))
+    if (!match) throw index
+    index += match[0].length
+  }
+  const object = (): void => {
+    index += 1
+    whitespace()
+    if (text[index] === '}') {
+      index += 1
+      return
+    }
+    for (;;) {
+      whitespace()
+      if (text[index] !== '"') fail()
+      string()
+      whitespace()
+      if (text[index] !== ':') fail()
+      index += 1
+      value()
+      whitespace()
+      if (text[index] === ',') {
+        index += 1
+        continue
+      }
+      if (text[index] === '}') {
+        index += 1
+        return
+      }
+      fail()
+    }
+  }
+  const array = (): void => {
+    index += 1
+    whitespace()
+    if (text[index] === ']') {
+      index += 1
+      return
+    }
+    for (;;) {
+      value()
+      whitespace()
+      if (text[index] === ',') {
+        index += 1
+        continue
+      }
+      if (text[index] === ']') {
+        index += 1
+        return
+      }
+      fail()
+    }
+  }
+  const value = (): void => {
+    whitespace()
+    const char = text[index]
+    if (char === '{') return object()
+    if (char === '[') return array()
+    if (char === '"') return string()
+    if (char === 't') return literal('true')
+    if (char === 'f') return literal('false')
+    if (char === 'n') return literal('null')
+    if (char === '-' || (char !== undefined && /[0-9]/.test(char))) return number()
+    fail()
+  }
+
+  try {
+    value()
+    whitespace()
+    return index === text.length ? undefined : index
+  } catch (position) {
+    return typeof position === 'number' ? position : undefined
+  }
+}
+
+function parseJsonConfig(file: string, text: string): unknown {
+  const body = stripJsonComments(text)
+  try {
+    return JSON.parse(body)
+  } catch (error) {
+    const raw = error instanceof Error ? error.message : String(error)
+    const message = raw.replace(/,?\s*"[\s\S]*"\s*is not valid JSON$/, '').replace(/\s*in JSON at position.*$/, '')
+    const reported = Number(/position (\d+)/.exec(raw)?.[1] ?? Number.NaN)
+    const position = Number.isFinite(reported) ? reported : invalidJsonPosition(body)
+    const where = position === undefined ? '' : `（${locationOf(body, position)}）`
+    throw new ChecksError(`${path.basename(file)} 不是合法 JSON：${message}${where}`, 'CONFIG')
+  }
+}
+
+/** JSON 不引用模块：`use` 只能是内置规则名，外部规则留在 mjs。 */
+function assertJsonUses(input: unknown): void {
+  const config = input as { rules?: unknown; overrides?: unknown }
+  const groups: Array<{ rules: unknown; prefix: string }> = [{ rules: config.rules, prefix: 'rules' }]
+  if (Array.isArray(config.overrides)) {
+    config.overrides.forEach((entry, index) => {
+      groups.push({ rules: (entry as { rules?: unknown } | null)?.rules, prefix: `overrides[${index}].rules` })
+    })
+  }
+
+  for (const group of groups) {
+    if (!Array.isArray(group.rules)) continue
+    group.rules.forEach((rule, index) => {
+      const use = (rule as { use?: unknown } | null)?.use
+      if (use !== null && typeof use === 'object') {
+        throw new ChecksError(
+          'JSON 配置的 use 只能是内置规则名；外部规则请用 .mjs',
+          'CONFIG_FIELD',
+          `${group.prefix}[${index}].use`,
+        )
+      }
+    })
+  }
+}
+
 export async function loadConfig(options: { cwd: string; config?: string | ChecksConfig }): Promise<ChecksConfig> {
   if (options.config && typeof options.config === 'object') return validateConfig(options.config)
 
-  const file = path.resolve(options.cwd, options.config ?? 'checks.config.mjs')
+  const file = options.config ? path.resolve(options.cwd, options.config) : findConfigFile(options.cwd)
   if (!fs.existsSync(file)) {
     throw new ChecksError(`找不到配置文件：${path.relative(options.cwd, file) || file}`, 'CONFIG')
+  }
+
+  const extension = path.extname(file).toLowerCase()
+  if (extension === '.json' || extension === '.jsonc') {
+    const parsed = parseJsonConfig(file, fs.readFileSync(file, 'utf8'))
+    assertJsonUses(parsed)
+    return validateConfig(parsed)
   }
 
   const module = (await import(pathToFileURL(file).href)) as { default?: unknown }

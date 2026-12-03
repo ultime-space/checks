@@ -4,6 +4,8 @@
 
 ### Added
 
+- 支持 `checks.config.json` / `.jsonc`：JSONC 支持 `//` 与 `/* */` 注释；`use` 只接内置规则名，外部 `Rule` 对象仍用 `.mjs`。
+- 无 `--config` 时按 `checks.config.jsonc` → `.json` → `.mjs` 查找；同一目录存在多个时报错并列出文件。
 - CLI 帮助改用统一排版：全局输出命令摘要与通用选项，单命令输出参数说明、默认值、可选值与示例。
 
 ### Changed
