@@ -6,14 +6,14 @@
 [![license](https://img.shields.io/badge/license-MIT-black)](./LICENSE)
 [![node](https://img.shields.io/badge/node-%3E%3D22.18-black)](./package.json)
 
-## 是什么 / 不是什么
+## 负责范围
 
-| 是 | 不是 |
+| 负责 | 说明 |
 |---|---|
-| 仓库约束检测器：边界、引用、文档、词表、依赖环 | 代码风格 / 格式化工具（用 `vp lint` / `eslint` / `oxlint`） |
-| 规则逻辑 + 配置：项目词表、路径与包名全部来自配置 | 类型检查器或构建工具 |
-| 一次遍历输出 `text` / `json` / `sarif` / `github` | 自动修复器 |
-| 零第三方运行时依赖，ESM-only，Node `>=22.18` | 网络探测器（外链不在门禁内） |
+| 仓库约束检测 | 包边界、相对引用、文档结构、词表与依赖环 |
+| 规则逻辑 + 配置 | 项目词表、路径与包名全部来自配置 |
+| 一次遍历 | 输出 `text` / `json` / `sarif` / `github` |
+| 运行时基线 | 零第三方运行时依赖，ESM-only，Node `>=22.18` |
 
 规则默认**不启用**：配置文件里没写的规则不会运行。
 
@@ -26,7 +26,7 @@ pnpm add -D @ultime/checks
 ```
 
 - 只提供 ESM；Node `>=22.18`；安装后命令名为 `ultime-checks`。
-- CLI 解析、帮助与退出码来自内部 `@ultime/cli`；`vite-plus` 只用于本仓开发，不进产物。
+- CLI 解析、帮助与退出码复用 `@ultime/cli`；`vite-plus` 只用于本仓开发。
 
 ## 快速开始
 
@@ -67,7 +67,7 @@ const report = await checker.lintFiles(['src/**/*.ts'])
 
 | 文件 | 回答什么 |
 |---|---|
-| 本页 | 是什么、怎么装、最小可跑、边界 |
+| 本页 | 是什么、怎么装、最小可跑、使用范围 |
 | [USAGE](./USAGE.md) | 完整手册：配置字段、全部 CLI 参数、输出格式、基线、抑制、Node API、CI 与排错 |
 | [docs/rules](./docs/rules) | 每条内置规则的判据、选项与修法；`ultime-checks explain <rule>` 读取同一份 |
 | [SKILLS](./SKILLS.md) | AI 可调用的入口、出口与错误语义 |
@@ -83,22 +83,18 @@ const report = await checker.lintFiles(['src/**/*.ts'])
 | `README.md` / `USAGE.md` / `CHANGELOG.md` | 入口、手册与变更记录 |
 | `LICENSE` / `SECURITY.md` / `CONTRIBUTING.md` | 许可、安全与贡献约定 |
 
-发布包不含 `src/`、`tests/`、`scripts/`、`AGENTS.md`、`rules/`。
+发布包包含 `bin/`、`dist/`、`docs/rules/` 与入口文档；`src/`、`tests/`、`scripts/`、`AGENTS.md`、`rules/` 留在仓库。
 
-## 边界
+## 使用范围
 
-- 职责是规则执行、报告、基线、抑制与退出码；代码风格、类型检查、构建打包与自动修复由其它工具负责。
-- 不联网：外链可达性不在门禁内。
-- 不发布打包器插件，不读 `tsconfig` paths。
-- 只解析相对引用；裸包名、`node:`、`http(s):` 跳过。
+- 规则执行、报告、基线、抑制与退出码归本包；代码风格、类型检查、构建打包与自动修复由对应工具负责。
+- 外链可达性由网络探测工具负责；打包器插件由打包器生态提供。
+- 相对引用是解析范围；裸包名只参与 `imports` 的禁用说明符与包声明检查，`node:` 与 `http(s):` 由运行时解析。
+- `tsconfig` paths 与别名由宿主 `resolver` 或 `forbid` 处理。
 
 ## 版本与兼容
 
 - `0.x` 阶段：minor 可含破坏性变更；API 不承诺稳定。
-- 0.6.3：发布前检查与对外内容边界同步；规则行为、CLI 与 API 不变。
-- 0.6.2：包内脚本改用 `vp run` 入口，去掉对 pnpm 二进制的硬依赖；运行时行为不变。
-- 0.6.1：README 改为入口卡，用法细节统一到 `USAGE`；本仓 `check` 串入自检，发布前覆盖自身约束。运行时行为不变。
-- 0.6.0：text 输出增加源码片段、规则入口、颜色与 warning 预算提示；`json` / `sarif` / `github` 字段不变。
 - 规则 ID：内置 `checks/<rule>`；外部 `<owner>/<name>`；改名视为破坏性变更。
 - ESM-only；Node `>=22.18`；产物 `target: node22`。
 

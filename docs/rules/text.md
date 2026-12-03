@@ -1,7 +1,7 @@
 # checks/text
 
 > 定位：text 规则的判据、选项与修法。
-> 适用版本：0.6.x
+> 适用版本：0.7.x
 
 按词表或正则扫描文件文本；支持限定扫描面与白名单。
 
@@ -24,7 +24,7 @@
   options: {
     scope: ['src/**'],
     include: 'comments',
-    deny: [{ pattern: 'docs/', message: '注释里不要出现内部文档路径' }],
+    deny: [{ pattern: 'docs/', message: '注释里不要出现文档路径' }],
     warn: ['TODO|FIXME'],
     accept: ['CHANGELOG'],
   },
